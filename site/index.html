@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Area euro: barometro economico</title>
+<meta name="claude:search" content="Dashboard macroeconomica dell'area euro e di Germania, Francia, Italia e Spagna: heatmap che confrontano decine di indicatori di inflazione, attività, lavoro e finanza con la loro normalità storica, e cinque barometri previsivi con regressioni Ridge. Ispirata alla Economic Data Dashboard statunitense; layout da scheda tecnica con quadranti, griglia colorata e grafici storici.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#5a6072,#9aa3bd);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d7dcec,#262e4d);--cobalt:#1240e0;--hot:#d1361f;--cold:#1d5fd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--cobalt);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between;padding-top:22px;padding-bottom:18px}
+header h1{font-size:clamp(28px,4.4vw,46px);max-width:24ch}
+header p{margin:6px 0 0;opacity:.85;font-size:15px}
+.areas{display:flex;flex-wrap:wrap;gap:6px}
+.areas button{min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:4px}
+.areas button[aria-pressed=true]{background:#fff;color:var(--cobalt);font-weight:600}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1 id="headline">Area euro: dove sono le pressioni economiche</h1>
+      <p id="stamp">Caricamento dei dati…</p>
+    </div>
+    <div class="areas" id="areas" role="group" aria-label="Area"></div>
+  </div>
+</header>
+
+<style>
+.dials{background:var(--zone);border-bottom:1px solid var(--line)}
+.dials .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;padding-top:8px;padding-bottom:18px}
+.dials .cap{padding-top:16px;font-size:13px;color:var(--mute)}
+.dial{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px 10px;text-align:left;color:inherit}
+.dial[aria-pressed=true]{border-color:var(--cobalt);box-shadow:0 0 0 1px var(--cobalt)}
+.dial h3{font-size:15px}
+.dial svg{display:block;width:100%;max-width:210px;height:auto;margin:4px 0}
+.dial .v{font:600 28px/1 "Space Grotesk",sans-serif}
+.dial .s{font-size:13px;color:var(--mute);margin-top:4px}
+.note{font-size:13px;color:var(--mute)}
+</style>
+<section class="dials" aria-label="Barometri">
+  <div class="wrap cap">Barometri dell'area euro: previsioni dei modelli, con la lancetta rispetto al riferimento di ciascuno. Tocca un quadrante per la sua storia.</div>
+  <div class="wrap" id="dials"></div>
+</section>
+
+<style>
+.detail .wrap{padding-top:22px;padding-bottom:8px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.detail .wrap{grid-template-columns:minmax(0,1fr)}}
+.detail h2{font-size:24px;margin-bottom:6px}
+.chart{width:100%;height:280px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{font-weight:600;color:var(--mute)}
+</style>
+<section class="detail" aria-live="polite">
+  <div class="wrap">
+    <div>
+      <h2 id="bt">—</h2>
+      <p class="note" id="bm"></p>
+      <svg class="chart" id="bchart" role="img" aria-label="Storia del barometro"></svg>
+      <div class="legend" id="blegend"></div>
+    </div>
+    <div>
+      <h3 style="font-size:17px;margin-bottom:6px">Ultima lettura</h3>
+      <table id="blatest"></table>
+      <h3 style="font-size:17px;margin:16px 0 6px">Prova fuori campione</h3>
+      <table id="bstats"></table>
+      <p class="note" id="bnote"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.heat .wrap{padding-top:26px;padding-bottom:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.tabs button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{border-collapse:separate;border-spacing:2px;font-size:13px;width:auto;min-width:100%}
+.grid td,.grid th{border:0;padding:0}
+.grid th.m{font-weight:500;color:var(--mute);font-size:11px;writing-mode:vertical-rl;transform:rotate(180deg);height:46px;text-align:left;padding-bottom:4px}
+.grid td.c{width:22px;min-width:22px;height:26px;border-radius:2px}
+.grid td.l{text-align:left;padding-right:10px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
+.grid td.l button{border:0;background:none;color:inherit;padding:4px 0;text-align:left;min-height:26px}
+.grid td.l button[aria-pressed=true]{font-weight:600;color:var(--cobalt)}
+.grid td.last{padding-left:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid tr.g td{padding-top:12px;font-weight:600;font-size:12px;color:var(--mute);text-align:left}
+.key{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:8px 0 0}
+.key span{display:inline-block;width:150px;height:10px;border-radius:2px;background:linear-gradient(90deg,#1d5fd6,#9fbaf0,light-dark(#f3f4f8,#1b2140),#f2a08f,#d1361f)}
+</style>
+<section class="heat">
+  <div class="wrap">
+    <h2 style="font-size:26px" id="htitle">Heatmap</h2>
+    <p class="note" id="hnote"></p>
+    <div class="tabs" id="tabs" role="group" aria-label="Scheda"></div>
+    <div class="scroll"><table class="grid" id="grid"></table></div>
+    <div class="key">freddo<span></span>caldo · deviazioni standard dalla normalità 2002–2019 (±2,5)</div>
+  </div>
+</section>
+
+<style>
+.series .wrap{padding-top:22px;padding-bottom:28px}
+.series h2{font-size:22px}
+</style>
+<section class="series">
+  <div class="wrap">
+    <h2 id="stitle">Seleziona un indicatore nella heatmap</h2>
+    <p class="note" id="snote"></p>
+    <svg class="chart" id="schart" role="img" aria-label="Storia dell'indicatore"></svg>
+    <div class="legend" id="slegend"></div>
+  </div>
+</section>
+
+<style>
+footer{background:var(--zone);border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+footer .wrap{padding-top:20px;padding-bottom:28px;display:grid;gap:8px}
+footer a{color:var(--cobalt)}
+</style>
+<footer>
+  <div class="wrap">
+    <p style="margin:0">Progetto ispirato alla <a href="https://adamshap.github.io/data-dashboard/">Economic Data Dashboard</a> di <a href="https://adam-hale-shapiro.com/">Adam Hale Shapiro</a>, che copre gli Stati Uniti. Questa versione per l'area euro è indipendente: metodi adattati e dati propri.</p>
+    <p style="margin:0">Fonti: Eurostat, Banca centrale europea (incl. Survey of Professional Forecasters), FRED per il prezzo del Brent. Previsioni da modelli statistici su dati pubblici: non sono previsioni ufficiali di alcuna istituzione.</p>
+    <p style="margin:0" id="problems"></p>
+  </div>
+</footer>
+
+<script>
+{
+const S = {area: "EA", tab: "inflation", baro: null, series: null};
+const AREA_COL = {EA: "#1240e0", DE: "#0b0d14", FR: "#7a8cff", IT: "#2e9d5b", ES: "#e0a412"};
+const nf = (v, d = 1) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("it-IT", {minimumFractionDigits: d, maximumFractionDigits: d});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const $ = id => document.getElementById(id);
+let D = {};
+
+function color(z) {
+  if (z == null) return "transparent";
+  const t = Math.max(-2.5, Math.min(2.5, z)) / 2.5;
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light" || document.documentElement.dataset.theme === "dark";
+  const mid = dark ? [27, 33, 64] : [243, 244, 248];
+  const end = t > 0 ? [209, 54, 31] : [29, 95, 214];
+  const a = Math.abs(t) ** 0.8;
+  const c = mid.map((m, i) => Math.round(m + (end[i] - m) * a));
+  return `rgb(${c})`;
+}
+
+function gauge(pos) {
+  const p = Math.max(-1, Math.min(1, pos || 0));
+  const ang = Math.PI * (1 - (p + 1) / 2);
+  const cx = 100, cy = 92, r = 74;
+  const x = cx + r * Math.cos(ang), y = cy - r * Math.sin(ang);
+  const seg = [];
+  for (let i = 0; i < 20; i++) {
+    const a0 = Math.PI * (1 - i / 20), a1 = Math.PI * (1 - (i + 1) / 20);
+    seg.push(`<path d="M${cx + r * Math.cos(a0)} ${cy - r * Math.sin(a0)} A${r} ${r} 0 0 1 ${cx + r * Math.cos(a1)} ${cy - r * Math.sin(a1)}" stroke="${color((i - 9.5) / 9.5 * 2.5)}" stroke-width="14" fill="none"/>`);
+  }
+  return `<svg viewBox="0 0 200 104" aria-hidden="true">${seg.join("")}<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="5" fill="currentColor"/><text x="22" y="103" font-size="11" fill="currentColor" opacity=".6">freddo</text><text x="150" y="103" font-size="11" fill="currentColor" opacity=".6">caldo</text></svg>`;
+}
+
+function lineChart(svg, series, opts = {}) {
+  const w = svg.clientWidth || 600, h = svg.clientHeight || 280, m = {l: 40, r: 12, t: 10, b: 24};
+  const all = series.flatMap(s => s.points.filter(p => p[1] != null));
+  if (!all.length) { svg.innerHTML = ""; return; }
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]).concat(opts.band ? [opts.band[0], opts.band[1]] : []).concat(opts.hline != null ? [opts.hline] : []);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (opts.robust) { const q = ys.slice().sort((a, b) => a - b); y0 = q[Math.floor(q.length * 0.01)]; y1 = q[Math.ceil(q.length * 0.99) - 1]; }
+  const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad;
+  const X = v => m.l + (v - x0) / (x1 - x0 || 1) * (w - m.l - m.r), Y = v => m.t + (y1 - v) / (y1 - y0) * (h - m.t - m.b);
+  let g = "";
+  if (opts.band) g += `<rect x="${m.l}" y="${Y(opts.band[1])}" width="${w - m.l - m.r}" height="${Y(opts.band[0]) - Y(opts.band[1])}" fill="currentColor" opacity=".07"/>`;
+  const step = (y1 - y0) / 4;
+  for (let i = 0; i <= 4; i++) { let v = y0 + step * i; if (Math.abs(v) < Math.abs(step) / 50) v = 0; g += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${m.l - 6}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">${nf(v, Math.abs(step) < 1 ? 1 : 0)}</text>`; }
+  for (let yr = Math.ceil(x0); yr <= x1; yr += Math.max(1, Math.round((x1 - x0) / 8))) g += `<text x="${X(yr)}" y="${h - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${yr}</text>`;
+  if (opts.hline != null) g += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(opts.hline)}" y2="${Y(opts.hline)}" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/>`;
+  for (const s of series) {
+    let d = "", on = false;
+    for (const [px, py] of s.points) { if (py == null) { on = false; continue; } d += (on ? "L" : "M") + X(px).toFixed(1) + " " + Y(py).toFixed(1); on = true; }
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`;
+  }
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  const cid = svg.id + "clip";
+  svg.innerHTML = `<defs><clipPath id="${cid}"><rect x="${m.l}" y="${m.t}" width="${w - m.l - m.r}" height="${h - m.t - m.b}"/></clipPath></defs>` + g.replace(/<path d="M/g, `<path clip-path="url(#${cid})" d="M`);
+}
+const tnum = p => { const s = String(p); if (s.includes("Q")) { const [y, q] = s.split(/-?Q/); return +y + (q - 1) / 4 + 0.125; } if (s.length >= 7) return +s.slice(0, 4) + (+s.slice(5, 7) - 0.5) / 12; return +s.slice(0, 4) + 0.5; };
+
+function renderAreas() {
+  $("areas").innerHTML = Object.entries(D.meta.areas).map(([k, v]) => `<button data-a="${k}" aria-pressed="${k === S.area}">${esc(v)}</button>`).join("");
+}
+function renderTabs() {
+  $("tabs").innerHTML = Object.entries(D.meta.tabs).map(([k, v]) => `<button data-t="${k}" aria-pressed="${k === S.tab}">${esc(v)}</button>`).join("");
+}
+
+function renderDials() {
+  $("dials").innerHTML = D.baro.map(b => {
+    const pos = (b.latest.position || 0) * (b.hot_when === "low" ? -1 : 1);
+    const sub = b.family === "consensus" ? `consensus SPF ${nf(b.latest.consensus)} · obiettivo ${esc(b.latest.target_period)}` : `obiettivo ${esc(b.latest.target_period)} · riferimento ${nf(b.latest.benchmark, b.unit.includes("t/t") ? 2 : 1)}`;
+    return `<button class="dial" data-b="${b.id}" aria-pressed="${b.id === S.baro}"><h3>${esc(b.title)}</h3>${gauge(pos)}<div class="v">${nf(b.latest.value, b.unit.includes("t/t") ? 2 : 1)}<span style="font-size:15px;font-weight:500"> ${esc(b.unit)}</span></div><div class="s">${sub}</div></button>`;
+  }).join("");
+}
+
+function renderBaro() {
+  const b = D.baro.find(x => x.id === S.baro); if (!b) return;
+  $("bt").textContent = b.title + " (area euro)";
+  if (b.id === "gdp_nowcast") $("bt").textContent += ": scala senza gli estremi del 2020";
+  $("bm").textContent = b.target + ". " + b.method;
+  const H = b.history.filter(h => h.date >= "2005");
+  const ser = [{points: H.map(h => [tnum(h.date), h.value]), color: "#1240e0", width: 2.2}];
+  const leg = [["#1240e0", "Modello (alla data della previsione)"]];
+  if (b.family === "consensus") { ser.push({points: H.map(h => [tnum(h.date), h.consensus]), color: "#9aa3bd", dash: "5 4"}); leg.push(["#9aa3bd", "Consensus SPF"]); }
+  ser.push({points: H.map(h => [tnum(h.date), h.actual]), color: "#d1361f", width: 1.6}); leg.push(["#d1361f", "Valore effettivo (periodo obiettivo)"]);
+  ser.push({points: H.map(h => [tnum(h.date), h.benchmark]), color: "currentColor", dash: "2 4", width: 1}); leg.push(["currentColor", esc(b.benchmark_label)]);
+  lineChart($("bchart"), ser, {robust: true});
+  $("blegend").innerHTML = leg.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("");
+  const L = b.latest, d = b.unit.includes("t/t") ? 2 : 1;
+  const rows = [["Data della previsione", esc(L.date)], ["Periodo obiettivo", esc(L.target_period)], ["Previsione", nf(L.value, d) + " " + esc(b.unit)]];
+  if (b.family === "consensus") rows.push(["Consensus SPF", nf(L.consensus, d)], ["Correzione del modello", (L.predicted_surprise >= 0 ? "+" : "") + nf(L.predicted_surprise, 2)]);
+  rows.push([esc(b.benchmark_label), nf(L.benchmark, d)]);
+  $("blatest").innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+  const st = b.backtest, sr = [["Periodo di prova", esc(st.period)], ["Previsioni valutate", st.n], ["Errore medio (RMSE) modello", nf(st.rmse_model, 2)]];
+  if (st.rmse_consensus != null) sr.push(["RMSE consensus SPF", nf(st.rmse_consensus, 2)], ["RMSE modello, esclusi 2020–2023", nf(st.rmse_model_ex_2020_2023, 2)], ["RMSE consensus, esclusi 2020–2023", nf(st.rmse_consensus_ex_2020_2023, 2)]);
+  if (st.rmse_naive != null) sr.push(["RMSE \"inflazione invariata\"", nf(st.rmse_naive, 2)], ["RMSE gradient boosting (confronto)", nf(st.rmse_gbm, 2)]);
+  if (st.rmse_mean != null) sr.push(["RMSE media storica", nf(st.rmse_mean, 2)], ["RMSE \"come il trimestre prima\"", nf(st.rmse_prev_quarter, 2)], ["RMSE modello, escluso 2021", nf(st.rmse_model_ex_2021, 2)], ["RMSE media, escluso 2021", nf(st.rmse_mean_ex_2021, 2)]);
+  if (st.first_release) sr.push(["RMSE vs prima stima Eurostat (dal 2015)", nf(st.first_release.rmse_vs_first, 2)]);
+  $("bstats").innerHTML = sr.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+  $("bnote").textContent = b.family === "consensus" ? (st.weight === 0 ? "Sul periodo di sviluppo la correzione non migliorava il consensus: il barometro mostra il consensus puro." : `Peso della correzione ${nf(st.weight, 2)}, penalità ${nf(st.penalty, 1)} × n, scelti sulle indagini fino al 2011.`) : "Ogni previsione usa solo dati che sarebbero stati pubblicati a quella data (dati rivisti, ritardi approssimati).";
+}
+
+function renderGrid() {
+  const H = D.heat, rows = H.rows.filter(r => r.tab === S.tab && r.cells[S.area]);
+  $("htitle").textContent = `${D.meta.tabs[S.tab]}: ${D.meta.areas[S.area]}`;
+  const months = H.months;
+  let html = `<tr><th></th>${months.map((m, i) => `<th class="m">${i % 3 === 2 || i === months.length - 1 ? esc(m) : ""}</th>`).join("")}<th></th></tr>`;
+  let group = null;
+  for (const r of rows) {
+    if (r.group !== group) { group = r.group; html += `<tr class="g"><td colspan="${months.length + 2}">${esc(group)}</td></tr>`; }
+    const c = r.cells[S.area];
+    html += `<tr><td class="l"><button data-s="${r.id}" aria-pressed="${r.id === S.series}">${esc(r.label)}</button></td>${c.z.map((z, i) => `<td class="c" style="background:${color(z)}" title="${esc(months[i])}: ${nf(c.values[i], 1)}${z == null ? "" : " (z " + nf(z, 1) + ")"}"></td>`).join("")}<td class="last">${nf(c.latest, 1)} <span class="note">${esc(c.latest_period)}</span></td></tr>`;
+  }
+  $("grid").innerHTML = html;
+  const sh = H.inflation_shift[S.area];
+  $("hnote").textContent = `Ogni cella: valore del mese confrontato con la media ${H.base_years[0]}–${H.base_years[1]}, in deviazioni standard. Per i tassi di inflazione la media è spostata di ${nf(sh, 2)} punti, così l'inflazione totale "normale" è esattamente il 2%. Per disoccupazione e attese di disoccupazione il colore è invertito: rosso = mercato del lavoro più teso.`;
+}
+
+function renderSeries() {
+  const r = D.heat.rows.find(x => x.id === S.series) || D.heat.rows.find(x => x.tab === S.tab);
+  if (!r) return; S.series = r.id;
+  const hist = D.hist[r.id] || {};
+  $("stitle").textContent = r.label;
+  const c = r.cells[S.area];
+  $("snote").textContent = c && c.center != null ? `Fascia grigia: normalità per ${D.meta.areas[S.area]} (centro ${nf(c.center, 2)} ± ${nf(c.sd, 2)}). Ultimo dato ${nf(c.latest, 2)} (${c.latest_period}).` : "Nessuna normalità calcolabile per questa serie: storia troppo breve.";
+  const ser = Object.keys(hist).map(a => ({points: hist[a].map(([p, v]) => [tnum(p), v]), color: AREA_COL[a] || "#888", width: a === S.area ? 2.6 : 1.2}));
+  lineChart($("schart"), ser, {band: c && c.center != null ? [c.center - c.sd, c.center + c.sd] : null});
+  $("slegend").innerHTML = Object.keys(hist).map(a => `<span><i style="background:${AREA_COL[a]}"></i>${esc(D.meta.areas[a])}</span>`).join("");
+}
+
+function headline() {
+  const i3 = D.baro.find(b => b.id === "inflation_3m"), now = D.baro.find(b => b.id === "gdp_nowcast");
+  const cur = D.heat.rows.find(r => r.id === "hicp_total").cells.EA;
+  const gap = now.latest.value - now.latest.benchmark;
+  $("headline").textContent = `Inflazione al ${nf(cur.latest)}%, crescita ${Math.abs(gap) < 0.1 ? "vicina al" : gap > 0 ? "sopra il" : "sotto il"} potenziale`;
+  $("stamp").textContent = `Area euro e quattro maggiori paesi. HICP ${cur.latest_period}; barometro a 3 mesi ${nf(i3.latest.value)}%. Aggiornato ${D.meta.generated}.`;
+}
+
+function all() { renderAreas(); renderTabs(); renderDials(); renderBaro(); renderGrid(); renderSeries(); }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.a) { S.area = t.dataset.a; renderAreas(); renderGrid(); renderSeries(); }
+  else if (t.dataset.t) { S.tab = t.dataset.t; S.series = null; renderTabs(); renderGrid(); renderSeries(); renderGrid(); }
+  else if (t.dataset.b) { S.baro = t.dataset.b; renderDials(); renderBaro(); }
+  else if (t.dataset.s) { S.series = t.dataset.s; renderGrid(); renderSeries(); }
+});
+
+Promise.all(["meta", "heatmap", "barometers", "history"].map(n => fetch(`data/${n}.json`).then(r => r.json()))).then(([meta, heat, baro, hist]) => {
+  D = {meta, heat, baro, hist}; S.baro = baro[0].id;
+  headline(); all();
+  if (meta.problems && meta.problems.length) $("problems").textContent = "Serie non aggiornate in questo giro: " + meta.problems.join("; ");
+  const ro = new ResizeObserver(() => { renderBaro(); renderSeries(); }); ro.observe($("bchart"));
+}).catch(err => { $("stamp").textContent = "Dati non disponibili: " + err.message; });
+}
+</script>
+</body>
+</html>

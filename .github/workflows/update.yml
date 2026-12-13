@@ -1,0 +1,43 @@
+# Aggiorna i dati ogni giorno e pubblica la dashboard su GitHub Pages.
+# Attivare Pages in Settings > Pages > Source: GitHub Actions.
+name: Aggiorna dashboard area euro
+
+on:
+  schedule:
+    - cron: "37 6 * * 1-5"   # giorni feriali, 06:37 UTC (dopo le pubblicazioni Eurostat delle 11:00 CET del giorno prima)
+    - cron: "17 11 * * 1-5"  # e poco dopo le pubblicazioni delle 11:00 CET
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Scarica dati e stima i modelli
+        run: python pipeline/build.py
+      - name: Salva i JSON aggiornati
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add site/data archive
+          git diff --cached --quiet || git commit -m "Aggiornamento dati $(date -u +%Y-%m-%d)"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
